@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#4f46e5">
+<title>Finance App — Manajemen Pinjaman</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#f1f5f9;color:#0f172a;-webkit-font-smoothing:antialiased;text-size-adjust:100%}
+
+  /* ===== TOPBAR ===== */
+  .topbar{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:50;box-shadow:0 4px 24px rgba(79,70,229,.28)}
+  .brand{font-weight:800;font-size:18px;letter-spacing:-.3px;display:flex;align-items:center;gap:9px}
+  .brand .dot{width:30px;height:30px;background:rgba(255,255,255,.22);border-radius:9px;display:grid;place-items:center;font-size:15px;flex-shrink:0}
+  .nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .nav-btn{background:rgba(255,255,255,.15);border:none;color:#fff;padding:9px 16px;border-radius:10px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.2s;font-family:inherit;min-height:38px}
+  .nav-btn:hover{background:rgba(255,255,255,.3)}
+  .nav-btn.active{background:#fff;color:#4f46e5;box-shadow:0 3px 10px rgba(0,0,0,.12)}
+  .conn-chip{padding:5px 12px;border-radius:99px;font-size:11px;font-weight:700;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .conn-chip .dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+  .conn-chip.online .dot{background:#34d399;box-shadow:0 0 8px #34d399}
+  .conn-chip.local .dot{background:#fbbf24}
+  .conn-chip.error .dot{background:#f87171}
+
+  /* ===== LAYOUT ===== */
+  .container{max-width:1300px;margin:0 auto;padding:24px}
+  .page{display:none;animation:fade .28s ease}
+  .page.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .page-head{margin-bottom:20px}
+  .page-head h2{font-size:23px;letter-spacing:-.5px}
+  .page-head p{color:#64748b;font-size:14px;margin-top:4px}
+
+  /* ===== STAT CARDS ===== */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:22px}
+  .stat{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 14px rgba(15,23,42,.06);border-left:5px solid #4f46e5;position:relative;overflow:hidden;will-change:transform}
+  .stat .label{font-size:11.5px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.7px}
+  .stat .value{font-size:25px;font-weight:800;margin-top:7px;letter-spacing:-.6px;word-break:break-word}
+  .stat .sub{font-size:11.5px;color:#94a3b8;margin-top:5px;font-weight:600}
+  .stat.green{border-color:#10b981}.stat.green .value{color:#059669}
+  .stat.red{border-color:#ef4444}.stat.red .value{color:#dc2626}
+  .stat.blue{border-color:#3b82f6}.stat.blue .value{color:#2563eb}
+
+  /* ===== PANEL ===== */
+  .panel{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 14px rgba(15,23,42,.06);margin-bottom:22px}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+  .panel-head h3{font-size:16px;letter-spacing:-.3px}
+  .panel-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .badge{background:#eef2ff;color:#4f46e5;padding:5px 12px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+
+  .filter-input{padding:8px 12px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13px;font-family:inherit;min-width:200px;transition:.15s;color:#0f172a;background:#fff;min-height:38px}
+  .filter-input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.13)}
+  .filter-input::placeholder{color:#94a3b8}
+
+  /* ===== TABLE ===== */
+  .table-wrap{overflow-x:auto;border-radius:10px;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  thead th{background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:12px 10px;text-align:left;border-bottom:2px solid #e2e8f0;white-space:nowrap;font-weight:800}
+  tbody td{padding:12px 10px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fafbff}
+  .nowrap{white-space:nowrap}
+  .muted{color:#94a3b8}
+  .small{font-size:11.5px}
+  .notes-cell{max-width:180px;font-size:12.5px;color:#64748b;word-break:break-word}
+
+  /* ===== BUTTONS ===== */
+  .btn-primary{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;transition:.2s;box-shadow:0 4px 14px rgba(79,70,229,.32);font-family:inherit;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+  .btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 7px 20px rgba(79,70,229,.42)}
+  .btn-primary:active:not(:disabled){transform:translateY(0)}
+  .btn-primary:disabled{opacity:.65;cursor:not-allowed;transform:none;box-shadow:0 2px 8px rgba(79,70,229,.2)}
+  .btn-detail{background:#eef2ff;color:#4f46e5;border:1.5px solid #c7d2fe;padding:7px 12px;border-radius:9px;font-size:11.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:.15s;min-height:36px}
+  .btn-detail:hover{background:#4f46e5;color:#fff;border-color:#4f46e5}
+  .btn-ghost{background:transparent;border:none;color:#cbd5e1;cursor:pointer;font-size:14px;padding:6px 8px;border-radius:6px;font-family:inherit;min-width:30px;min-height:30px}
+  .btn-ghost:hover{color:#ef4444;background:#fef2f2}
+
+  .tbtn{width:36px;height:36px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;color:#475569;font-weight:800;cursor:pointer;transition:.15s;font-size:13px;font-family:inherit}
+  .tbtn:hover:not(:disabled){border-color:#4f46e5;color:#4f46e5;background:#eef2ff;transform:translateY(-1px)}
+  .tbtn.paid{background:#10b981;border-color:#10b981;color:#fff;cursor:not-allowed;box-shadow:0 2px 8px rgba(16,185,129,.35)}
+  .tbtn.paid::after{content:' ✓';font-size:10px}
+
+  .act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .progress{height:5px;background:#e2e8f0;border-radius:99px;margin-top:9px;overflow:hidden;min-width:130px}
+  .progress span{display:block;height:100%;background:linear-gradient(90deg,#10b981,#34d399);border-radius:99px;transition:.4s}
+
+  /* ===== FORM ===== */
+  .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+  .full{grid-column:1/-1}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:12.5px;font-weight:700;color:#334155}
+  .field input,.field select,.field textarea{padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:15px;font-family:inherit;background:#fff;transition:.15s;color:#0f172a;min-height:46px;width:100%}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.13)}
+  .field input[readonly]{background:#f8fafc;color:#4f46e5;font-weight:800}
+  .field textarea{resize:vertical;min-height:64px}
+  .hint{font-size:11.5px;color:#94a3b8;line-height:1.4}
+  .hidden{display:none!important}
+  .preview img{max-width:170px;border-radius:10px;border:1px solid #e2e8f0;margin-top:8px;display:block}
+
+  /* ===== SIMULASI ===== */
+  .sim-result{background:linear-gradient(135deg,#eef2ff,#f5f3ff);border:1.5px solid #e0e7ff;border-radius:14px;padding:18px;margin-top:4px}
+  .sim-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px dashed #c7d2fe;font-size:14px;gap:12px}
+  .sim-row:last-child{border-bottom:none}
+  .sim-row span{color:#475569;font-weight:600}
+  .sim-row b{color:#0f172a;font-weight:800;text-align:right}
+  .sim-row.highlight{padding-top:14px;margin-top:6px;border-top:2px solid #a5b4fc;border-bottom:none}
+  .sim-row.highlight b{color:#4f46e5;font-size:20px;letter-spacing:-.5px}
+
+  /* ===== MODAL ===== */
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.62);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:18px;z-index:100;overflow-y:auto}
+  .overlay.show{display:flex}
+  .modal{background:#fff;border-radius:18px;max-width:660px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 24px 70px rgba(0,0,0,.35);animation:pop .22s ease}
+  @keyframes pop{from{opacity:0;transform:scale(.96) translateY(10px)}to{opacity:1;transform:none}}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid #f1f5f9;position:sticky;top:0;background:#fff;border-radius:18px 18px 0 0;z-index:2}
+  .modal-head h3{font-size:16.5px;letter-spacing:-.3px}
+  .close{background:#f1f5f9;border:none;width:36px;height:36px;border-radius:9px;font-size:20px;cursor:pointer;color:#64748b;line-height:1;transition:.15s;flex-shrink:0}
+  .close:hover{background:#fee2e2;color:#ef4444}
+  .modal-body{padding:20px 22px 24px}
+  .pay-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;background:#f8fafc;border-radius:12px;padding:14px;margin-bottom:18px}
+  .pay-info div{display:flex;flex-direction:column;gap:3px}
+  .pay-info span{font-size:11px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+  .pay-info b{font-size:13.5px;color:#0f172a;word-break:break-word}
+  .riwayat{margin-top:22px;padding-top:18px;border-top:2px dashed #e2e8f0}
+  .riwayat h4{font-size:13.5px;margin-bottom:12px;color:#334155}
+  table.mini{font-size:12.5px}
+  table.mini thead th{padding:9px 8px;font-size:10px}
+  table.mini tbody td{padding:9px 8px}
+  .thumb{width:42px;height:42px;object-fit:cover;border-radius:8px;cursor:zoom-in;border:1.5px solid #e2e8f0;transition:.15s}
+  .thumb:hover{transform:scale(1.08);border-color:#4f46e5}
+  .notes-box{background:#fffbeb;border-left:4px solid #f59e0b;padding:11px 14px;border-radius:8px;font-size:13px;color:#78350f;margin-bottom:16px;word-break:break-word}
+  .txt-green{color:#059669}
+
+  #lightbox{background:rgba(0,0,0,.92);cursor:zoom-out}
+  #lightbox img{max-width:92vw;max-height:88vh;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+
+  /* ===== SPINNER & TOAST ===== */
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .65s linear infinite;vertical-align:middle;flex-shrink:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  #toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,90px);background:#0f172a;color:#fff;padding:13px 24px;border-radius:12px;font-size:13.5px;font-weight:600;opacity:0;transition:.32s cubic-bezier(.4,0,.2,1);z-index:300;pointer-events:none;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100vw - 40px);text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .empty{text-align:center;padding:46px 20px;color:#94a3b8}
+  .empty .ico{font-size:40px;margin-bottom:10px;opacity:.45}
+  .empty p{font-size:13.5px}
+
+  .loading-init{position:fixed;inset:0;background:rgba(241,245,249,.94);display:grid;place-items:center;z-index:200;font-weight:600;color:#64748b;font-size:15px;gap:12px;flex-direction:column}
+  .loading-init .spinner{border-color:#cbd5e1;border-top-color:#4f46e5;width:32px;height:32px;border-width:3px}
+  .loading-init.hidden{display:none}
+
+  /* ===== RESPONSIVE ===== */
+  @media(max-width:768px){
+    #page-dashboard thead{display:none}
+    #tbodyDebitur{display:block}
+    #tbodyDebitur tr{display:block;background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+    #tbodyDebitur tr:hover{background:#fff}
+    #tbodyDebitur td{display:flex;justify-content:space-between;align-items:flex-start;padding:7px 0;border:none;gap:12px}
+    #tbodyDebitur td::before{content:attr(data-label);font-size:10.5px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.5px;flex-shrink:0;padding-top:3px;min-width:70px}
+    #tbodyDebitur td>div,#tbodyDebitur td>b,#tbodyDebitur td:not(.notes-cell){text-align:right}
+    #tbodyDebitur td[data-label="Aksi"]{flex-direction:column;align-items:stretch;padding-top:14px;border-top:1px dashed #e2e8f0;margin-top:10px;gap:0}
+    #tbodyDebitur td[data-label="Aksi"]::before{display:none}
+    #tbodyDebitur td[data-label="Aksi"] .act{justify-content:flex-start}
+    #tbodyDebitur td[data-label="Notes"]{font-size:12px}
+    #tbodyDebitur td[data-label="Notes"]::before{align-self:flex-start}
+    #tbodyDebitur td[data-label="Notes"]>span{text-align:right}
+    #tbodyDebitur td[data-label="Notes"] .muted{text-align:right}
+    #page-simulasi .table-wrap{overflow-x:auto}
+  }
+
+  @media(max-width:640px){
+    .container{padding:14px}
+    .topbar{padding:10px 14px;gap:8px}
+    .brand{font-size:15px}
+    .brand .dot{width:26px;height:26px;font-size:13px}
+    .conn-chip{font-size:10px;padding:4px 9px;order:2}
+    .nav{width:100%;order:3;gap:5px;margin-left:0}
+    .nav-btn{flex:1;padding:9px 6px;font-size:11.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .stat{padding:16px}
+    .stat .value{font-size:20px}
+    .panel{padding:16px;border-radius:14px}
+    .page-head h2{font-size:19px}
+    .page-head p{font-size:13px}
+    .panel-tools{width:100%}
+    .filter-input{flex:1;min-width:0;font-size:16px}
+    .grid-2{grid-template-columns:1fr;gap:14px}
+    .field input,.field select,.field textarea{font-size:16px}
+    .btn-primary{font-size:14px;padding:13px 20px}
+    .modal-head{padding:16px 18px}
+    .modal-body{padding:18px}
+    .sim-row{font-size:13px;flex-wrap:wrap}
+    .sim-row b{font-size:13px}
+    .sim-row.highlight b{font-size:18px}
+    .overlay{padding:0;align-items:flex-end}
+    .modal{border-radius:20px 20px 0 0;max-height:94vh;max-width:100%}
+    .modal-head{border-radius:20px 20px 0 0}
+    .pay-info{grid-template-columns:repeat(2,1fr);gap:10px;padding:12px}
+    .pay-info b{font-size:12.5px}
+    .tbtn{width:38px;height:38px}
+    .btn-detail{font-size:11px;padding:8px 10px}
+  }
+
+  @media(max-width:380px){
+    .stat .value{font-size:18px}
+    .pay-info{grid-template-columns:1fr}
+    #tbodyDebitur td{flex-direction:column;align-items:flex-start;gap:4px}
+    #tbodyDebitur td::before{min-width:0}
+    #tbodyDebitur td>div,#tbodyDebitur td>b,#tbodyDebitur td:not(.notes-cell){text-align:left}
+  }
+
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+
+<div class="loading-init" id="loadingInit">
+  <span class="spinner"></span>
+  <span id="loadingText">Memuat data…</span>
+</div>
+
+<header class="topbar">
+  <div class="brand"><span class="dot">💰</span> Finance App</div>
+  <span class="conn-chip" id="connStatus"><span class="dot"></span>Cek koneksi…</span>
+  <nav class="nav">
+    <button type="button" class="nav-btn active" data-page="dashboard">📊 Dashboard</button>
+    <button type="button" class="nav-btn" data-page="input">➕ Input Pinjaman</button>
+    <button type="button" class="nav-btn" data-page="simulasi">🧮 Simulasi Cicilan</button>
+  </nav>
+</header>
+
+<main class="container">
+
+  <!-- ============ PAGE 1: DASHBOARD ============ -->
+  <section id="page-dashboard" class="page active">
+    <div class="page-head">
+      <h2>Dashboard</h2>
+      <p>Ringkasan keuangan & daftar debitur kamu</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat green">
+        <div class="label">Saldo Masuk</div>
+        <div class="value" id="statMasuk">Rp 0</div>
+        <div class="sub" id="statMasukSub">dari 0 pembayaran</div>
+      </div>
+      <div class="stat red">
+        <div class="label">Saldo Keluar</div>
+        <div class="value" id="statKeluar">Rp 0</div>
+        <div class="sub" id="statKeluarSub">dari 0 pinjaman</div>
+      </div>
+      <div class="stat blue">
+        <div class="label">Jumlah Keuntungan</div>
+        <div class="value" id="statUntung">Rp 0</div>
+        <div class="sub" id="statUntungSub">bunga terealisasi (3%/bulan)</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Daftar Debitur</h3>
+        <div class="panel-tools">
+          <input type="text" id="filterCustomer" class="filter-input" placeholder="🔍 Cari nama customer…" autocomplete="off">
+          <span class="badge" id="badgeDebitur">0 Debitur</span>
+          <button type="button" class="btn-detail" id="btnRefresh" title="Refresh dari database">🔄 Refresh</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal Pinjaman</th>
+              <th>Nama Customer</th>
+              <th>Alasan Pinjaman</th>
+              <th>Nominal Pinjaman</th>
+              <th>Jumlah Tenor</th>
+              <th>Nominal Cicilan</th>
+              <th>Notes</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyDebitur"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 2: INPUT ============ -->
+  <section id="page-input" class="page">
+    <div class="page-head">
+      <h2>Input Pinjaman</h2>
+      <p>Catat pinjaman baru untuk customer</p>
+    </div>
+
+    <div class="panel">
+      <div id="formPinjam">
+        <div class="grid-2">
+          <div class="field">
+            <label>Tanggal Pinjaman</label>
+            <input type="date" id="inTanggal">
+          </div>
+          <div class="field">
+            <label>Nama Customer</label>
+            <input type="text" id="inNama" placeholder="Contoh: Budi Santoso" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>Alasan Pinjaman</label>
+            <input type="text" id="inAlasan" placeholder="Contoh: Modal usaha" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>Nominal Pinjaman</label>
+            <input type="text" id="inNominal" inputmode="numeric" placeholder="Rp 0" autocomplete="off">
+          </div>
+          <div class="field">
+            <label>Jumlah Tenor</label>
+            <select id="inTenor">
+              <option value="1">1 Bulan</option>
+              <option value="2">2 Bulan</option>
+              <option value="3">3 Bulan</option>
+              <option value="4">4 Bulan</option>
+              <option value="5">5 Bulan</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Cicilan per Bulan</label>
+            <input type="text" id="inCicilan" readonly placeholder="Rp 0">
+            <small class="hint">Otomatis: (nominal + (nominal × 3% × tenor)) / tenor</small>
+          </div>
+          <div class="field">
+            <label>Metode Pembayaran</label>
+            <select id="inMetode">
+              <option value="transfer">Transfer</option>
+              <option value="cash">Cash</option>
+            </select>
+          </div>
+          <div class="field" id="wrapBukti">
+            <label>Upload Bukti Transfer</label>
+            <input type="file" id="inBukti" accept="image/*">
+            <div class="preview" id="previewBukti"></div>
+          </div>
+          <div class="field full">
+            <label>Notes / Catatan</label>
+            <textarea id="inNotes" placeholder="Catatan tambahan (opsional)"></textarea>
+          </div>
+        </div>
+        <button type="button" id="btnSimpanPinjam" class="btn-primary" style="width:100%;padding:14px">💾 Simpan Pinjaman</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAGE 3: SIMULASI ============ -->
+  <section id="page-simulasi" class="page">
+    <div class="page-head">
+      <h2>Simulasi Cicilan</h2>
+      <p>Hitung cicilan sebelum memberikan pinjaman</p>
+    </div>
+
+    <div class="panel">
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="field">
+          <label>Nominal Pinjaman</label>
+          <input type="text" id="simNominal" inputmode="numeric" placeholder="Rp 0" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Jumlah Tenor</label>
+          <select id="simTenor">
+            <option value="1">1 Bulan</option>
+            <option value="2">2 Bulan</option>
+            <option value="3">3 Bulan</option>
+            <option value="4">4 Bulan</option>
+            <option value="5">5 Bulan</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sim-result" id="simResult"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>Perbandingan Semua Tenor</h3></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tenor</th>
+              <th>Bunga (3%/bulan)</th>
+              <th>Total Bayar</th>
+              <th>Cicilan per Bulan</th>
+            </tr>
+          </thead>
+          <tbody id="simTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="overlay" id="modalOverlay">
+  <div class="modal"><div id="modalBody"></div></div>
+</div>
+
+<div class="overlay" id="lightbox">
+  <img id="lightboxImg" src="" alt="Bukti">
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   ⚙️ KONFIGURASI SUPABASE — ISI DI SINI
+   ========================================================= */
+const SUPABASE_URL = 'https://xupblbzjsxukwbwgspvn.supabase.co';       // contoh: https://xxxxx.supabase.co
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh1cGJsYnpqc3h1a3did2dzcHZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4OTI5NzksImV4cCI6MjExMzQ2ODk3OX0.Vsk6F-9C6BO9ebb_M-hRERMEl5SdqQI4u8O7Imwlc8E'; // contoh: eyJhbGciOi...
+
+/* =========================================================
+   KONSTANTA
+   ========================================================= */
+const STORAGE_KEY = 'financeApp_v1';
+const BUNGA = 0.03;
+
+/* =========================================================
+   STATE
+   ========================================================= */
+let state = { loans: [] };
+let supa = null;
+let supaReady = false;
+let filterCustomer = '';
+
+/* =========================================================
+   UTILITIES
+   ========================================================= */
+const rupiah = n => 'Rp ' + Math.round(n || 0).toLocaleString('id-ID');
+const parseNum = s => Number(String(s).replace(/[^\d]/g, '')) || 0;
+
+function todayISO() {
+  const d = new Date();
+  const t = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return t.toISOString().slice(0, 10);
+}
+
+function fmtTanggal(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso + 'T00:00:00');
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function genId() {
+  try { return crypto.randomUUID(); }
+  catch { return 'L' + Date.now() + Math.random().toString(36).slice(2, 9); }
+}
+
+function debounce(fn, ms = 180) {
+  let t;
+  return (...args) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), ms);
+  };
+}
+
+/* =========================================================
+   RUMUS CICILAN
+   ========================================================= */
+function hitung(nominal, tenor) {
+  const bunga = nominal * BUNGA * tenor;
+  const total = nominal + bunga;
+  const cicilanRaw = total / tenor;
+  return { bunga, total, cicilanRaw, cicilan: Math.round(cicilanRaw) };
+}
+
+/* =========================================================
+   NORMALISASI DATA
+   ========================================================= */
+function normalizeLoan(row) {
+  return {
+    id: String(row.id),
+    tanggal: row.tanggal || todayISO(),
+    nama: row.nama || '',
+    alasan: row.alasan || '',
+    nominal: Number(row.nominal) || 0,
+    tenor: Number(row.tenor) || 1,
+    cicilan: Number(row.cicilan) || 0,
+    metode: row.metode || 'cash',
+    bukti: row.bukti || null,
+    notes: row.notes || '',
+    payments: Array.isArray(row.payments) ? row.payments : [],
+    created_at: Number(row.created_at ?? row.createdAt) || Date.now()
+  };
+}
+
+/* =========================================================
+   LOCALSTORAGE (cache / fallback)
+   ========================================================= */
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : { loans: [] };
+    const loans = Array.isArray(parsed.loans) ? parsed.loans : [];
+    return loans.map(normalizeLoan);
+  } catch { return []; }
+}
+
+function cacheLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ loans: state.loans }));
+  } catch (e) {
+    console.warn('Cache localStorage gagal (mungkin penuh)');
+  }
+}
+
+/* =========================================================
+   DATA LAYER (Supabase + fallback localStorage)
+   ========================================================= */
+const DB = {
+  async init() {
+    if (!window.supabase) {
+      console.warn('❌ Supabase CDN tidak termuat — pakai localStorage');
+      return false;
+    }
+    if (SUPABASE_URL.includes('YOUR_') || SUPABASE_ANON_KEY.includes('YOUR_')) {
+      console.info('ℹ️ Supabase belum dikonfigurasi — pakai localStorage');
+      return false;
+    }
+    try {
+      supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      const { error } = await supa.from('loans').select('id').limit(1);
+      if (error) throw error;
+      supaReady = true;
+      console.info('✅ Supabase connected');
+      return true;
+    } catch (e) {
+      console.warn('⚠️ Supabase gagal konek:', e.message);
+      supa = null;
+      supaReady = false;
+      return false;
+    }
+  },
+
+  async fetchAll() {
+    if (!supaReady) return loadLocal();
+    const { data, error } = await supa
+      .from('loans')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data || []).map(normalizeLoan);
+  },
+
+  async insert(loan) {
+    if (!supaReady) return loan;
+    const { data, error } = await supa.from('loans').insert(loan).select().single();
+    if (error) throw error;
+    return normalizeLoan(data);
+  },
+
+  async update(id, updates) {
+    if (!supaReady) return updates;
+    const { data, error } = await supa.from('loans').update(updates).eq('id', id).select().single();
+    if (error) throw error;
+    return normalizeLoan(data);
+  },
+
+  async remove(id) {
+    if (!supaReady) return;
+    const { error } = await supa.from('loans').delete().eq('id', id);
+    if (error) throw error;
+  }
+};
+
+function persist() {
+  cacheLocal();
+}
+
+/* =========================================================
+   KOMPRESI GAMBAR
+   ========================================================= */
+function compressImage(file, maxW = 700, quality = 0.62) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => reject(new Error('Gambar tidak valid'));
+      img.src = e.target.result;
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/* =========================================================
+   TOAST
+   ========================================================= */
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* =========================================================
+   NAVIGASI
+   ========================================================= */
+function switchPage(name) {
+  document.querySelectorAll('.nav-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.page === name));
+  document.querySelectorAll('.page').forEach(p =>
+    p.classList.toggle('active', p.id === 'page-' + name));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchPage(btn.dataset.page));
+});
+
+/* =========================================================
+   MODAL
+   ========================================================= */
+function openModal(html) {
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modalOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+  document.getElementById('modalBody').innerHTML = '';
+  document.body.style.overflow = '';
+}
+
+document.getElementById('modalOverlay').addEventListener('click', e => {
+  if (e.target.id === 'modalOverlay') closeModal();
+});
+
+document.getElementById('modalBody').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (el.dataset.act === 'close') closeModal();
+  if (el.dataset.act === 'zoom') openLightbox(el.src);
+});
+
+function openLightbox(src) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+document.getElementById('lightbox').addEventListener('click', () => {
+  document.getElementById('lightbox').classList.remove('show');
+  document.body.style.overflow = '';
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (document.getElementById('lightbox').classList.contains('show')) {
+      document.getElementById('lightbox').classList.remove('show');
+      document.body.style.overflow = '';
+    } else {
+      closeModal();
+    }
+  }
+});
+
+/* =========================================================
+   CONNECTION STATUS
+   ========================================================= */
+function updateConnStatus() {
+  const el = document.getElementById('connStatus');
+  if (!el) return;
+  if (supaReady) {
+    el.className = 'conn-chip online';
+    el.innerHTML = '<span class="dot"></span>Online · Supabase';
+  } else if (SUPABASE_URL.includes('YOUR_') || !SUPABASE_URL) {
+    el.className = 'conn-chip local';
+    el.innerHTML = '<span class="dot"></span>Local Storage';
+  } else {
+    el.className = 'conn-chip error';
+    el.innerHTML = '<span class="dot"></span>Offline · Cache';
+  }
+}
+
+/* =========================================================
+   RENDER DASHBOARD
+   ========================================================= */
+function renderDashboard() {
+  const loans = state.loans;
+  let masuk = 0, keluar = 0, untung = 0, jmlBayar = 0;
+
+  for (const l of loans) {
+    keluar += l.nominal;
+    const pokokPerBulan = l.nominal / l.tenor;
+    const ps = l.payments || [];
+    for (const p of ps) {
+      masuk += p.jumlah;
+      untung += (p.jumlah - pokokPerBulan);
+    }
+    jmlBayar += ps.length;
+  }
+
+  document.getElementById('statMasuk').textContent = rupiah(masuk);
+  document.getElementById('statMasukSub').textContent = `dari ${jmlBayar} pembayaran diterima`;
+  document.getElementById('statKeluar').textContent = rupiah(keluar);
+  document.getElementById('statKeluarSub').textContent = `dari ${loans.length} pinjaman dicairkan`;
+  document.getElementById('statUntung').textContent = rupiah(untung);
+  document.getElementById('statUntungSub').textContent = 'bunga terealisasi (3%/bulan)';
+
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tbodyDebitur');
+  const q = filterCustomer.trim().toLowerCase();
+  const filtered = q ? state.loans.filter(l => l.nama.toLowerCase().includes(q)) : state.loans;
+
+  // Update badge
+  const badge = document.getElementById('badgeDebitur');
+  badge.textContent = q
+    ? `${filtered.length} dari ${state.loans.length} Debitur`
+    : `${state.loans.length} Debitur`;
+
+  if (!state.loans.length) {
+    tbody.innerHTML = `<tr><td colspan="8">
+      <div class="empty">
+        <div class="ico">📭</div>
+        <p>Belum ada data debitur.<br>Tambahkan pinjaman lewat menu <b>Input Pinjaman</b>.</p>
+      </div>
+    </td></tr>`;
+    return;
+  }
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="8">
+      <div class="empty">
+        <div class="ico">🔍</div>
+        <p>Tidak ada customer dengan nama "<b>${esc(filterCustomer)}</b>".<br>Coba kata kunci lain.</p>
+      </div>
+    </td></tr>`;
+    return;
+  }
+
+  const rows = [];
+  for (const l of filtered) {
+    const c = hitung(l.nominal, l.tenor);
+    const payments = l.payments || [];
+    const paid = payments.length;
+    const lunas = paid >= l.tenor;
+
+    const paidSet = new Set(payments.map(p => p.ke));
+    const tombolTenor = [];
+    for (let i = 1; i <= l.tenor; i++) {
+      const sudah = paidSet.has(i);
+      tombolTenor.push(
+        `<button type="button" class="tbtn ${sudah ? 'paid' : ''}" ${sudah ? 'disabled' : ''} data-act="bayar" data-id="${l.id}" data-ke="${i}" title="${sudah ? 'Sudah dibayar' : 'Bayar cicilan ke-' + i}">${i}</button>`
+      );
+    }
+
+    const notesHtml = l.notes ? esc(l.notes) : '<span class="muted">—</span>';
+
+    rows.push(`<tr>
+      <td data-label="Tanggal" class="nowrap">${fmtTanggal(l.tanggal)}</td>
+      <td data-label="Customer"><b>${esc(l.nama)}</b></td>
+      <td data-label="Alasan">${esc(l.alasan)}</td>
+      <td data-label="Nominal" class="nowrap"><b>${rupiah(l.nominal)}</b></td>
+      <td data-label="Tenor" class="nowrap">${l.tenor} bln</td>
+      <td data-label="Cicilan" class="nowrap">${rupiah(c.cicilan)}</td>
+      <td data-label="Notes" class="notes-cell">${notesHtml}</td>
+      <td data-label="Aksi">
+        <div class="act">
+          ${tombolTenor.join('')}
+          ${lunas ? `<button type="button" class="btn-detail" data-act="detail" data-id="${l.id}">📄 Lihat Detail</button>` : ''}
+          <button type="button" class="btn-ghost" data-act="hapus" data-id="${l.id}" title="Hapus data">✕</button>
+        </div>
+        <div class="progress"><span style="width:${(paid / l.tenor) * 100}%"></span></div>
+        <div class="muted small" style="margin-top:4px">${paid}/${l.tenor} terbayar${lunas ? ' • LUNAS ✅' : ''}</div>
+      </td>
+    </tr>`);
+  }
+  tbody.innerHTML = rows.join('');
+}
+
+document.getElementById('tbodyDebitur').addEventListener('click', async e => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const { act, id } = btn.dataset;
+
+  if (act === 'bayar') openBayarModal(id, Number(btn.dataset.ke));
+  if (act === 'detail') openDetailModal(id);
+  if (act === 'hapus') hapusPinjaman(id);
+});
+
+async function hapusPinjaman(id) {
+  const l = state.loans.find(x => x.id === id);
+  if (!l) return;
+  if (!confirm(`Hapus data pinjaman "${l.nama}" beserta seluruh riwayat pembayarannya?`)) return;
+  try {
+    await DB.remove(id);
+    state.loans = state.loans.filter(x => x.id !== id);
+    persist();
+    renderDashboard();
+    toast('Data pinjaman dihapus');
+  } catch (err) {
+    alert('Gagal menghapus: ' + (err.message || err));
+  }
+}
+
+/* =========================================================
+   RENDER RIWAYAT PEMBAYARAN
+   ========================================================= */
+function renderRiwayat(l) {
+  const ps = (l.payments || []).slice().sort((a, b) => a.ke - b.ke);
+  if (!ps.length) {
+    return '<p class="muted" style="font-size:13px;padding:10px 0">Belum ada pembayaran.</p>';
+  }
+  const rows = ps.map(p => `<tr>
+    <td data-label="Tenor"><b>${p.ke}</b></td>
+    <td data-label="Tanggal" class="nowrap">${fmtTanggal(p.tanggal)}</td>
+    <td data-label="Metode">${p.metode === 'transfer' ? '🏦 Transfer' : '💵 Cash'}</td>
+    <td data-label="Jumlah" class="nowrap"><b>${rupiah(p.jumlah)}</b></td>
+    <td data-label="Bukti">${p.bukti
+      ? `<img class="thumb" src="${p.bukti}" data-act="zoom" alt="Bukti">`
+      : '<span class="muted">—</span>'}</td>
+  </tr>`).join('');
+
+  return `<div class="table-wrap">
+    <table class="mini">
+      <thead><tr>
+        <th>Tenor</th><th>Tanggal</th><th>Metode</th><th>Jumlah</th><th>Bukti</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
+/* =========================================================
+   MODAL PEMBAYARAN CICILAN
+   ========================================================= */
+function openBayarModal(id, ke) {
+  const l = state.loans.find(x => x.id === id);
+  if (!l) return;
+  if ((l.payments || []).some(p => p.ke === ke)) return;
+
+  const c = hitung(l.nominal, l.tenor);
+
+  openModal(`
+    <div class="modal-head">
+      <h3>Pembayaran Cicilan ke-${ke}</h3>
+      <button type="button" class="close" data-act="close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="pay-info">
+        <div><span>Customer</span><b>${esc(l.nama)}</b></div>
+        <div><span>Nominal Cicilan</span><b>${rupiah(c.cicilan)}</b></div>
+        <div><span>Tenor</span><b>${ke} dari ${l.tenor}</b></div>
+        <div><span>Tanggal Pinjaman</span><b>${fmtTanggal(l.tanggal)}</b></div>
+      </div>
+
+      <div id="formBayar">
+        <div class="grid-2">
+          <div class="field">
+            <label>Tanggal Pembayaran</label>
+            <input type="date" id="byTanggal" value="${todayISO()}">
+          </div>
+          <div class="field">
+            <label>Metode Pembayaran</label>
+            <select id="byMetode">
+              <option value="transfer">Transfer</option>
+              <option value="cash">Cash</option>
+            </select>
+          </div>
+          <div class="field full" id="byBuktiWrap">
+            <label>Upload Bukti Transfer</label>
+            <input type="file" id="byBukti" accept="image/*">
+            <div class="preview" id="byPreview"></div>
+          </div>
+        </div>
+        <button type="button" id="btnSimpanBayar" class="btn-primary" style="width:100%;padding:13px">✅ Simpan Pembayaran</button>
+      </div>
+
+      <div class="riwayat">
+        <h4>📋 Riwayat Pembayaran</h4>
+        ${renderRiwayat(l)}
+      </div>
+    </div>
+  `);
+
+  const metodeSel = document.getElementById('byMetode');
+  const buktiWrap = document.getElementById('byBuktiWrap');
+  const fileInput = document.getElementById('byBukti');
+  const preview = document.getElementById('byPreview');
+
+  metodeSel.addEventListener('change', () => {
+    buktiWrap.classList.toggle('hidden', metodeSel.value !== 'transfer');
+  });
+
+  fileInput.addEventListener('change', () => {
+    preview.innerHTML = '';
+    const f = fileInput.files[0];
+    if (f) preview.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="Preview">`;
+  });
+
+  const btnSimpan = document.getElementById('btnSimpanBayar');
+  btnSimpan.addEventListener('click', async () => {
+    if (btnSimpan.disabled) return;
+    const tanggal = document.getElementById('byTanggal').value || todayISO();
+    const metode = metodeSel.value;
+
+    if (metode === 'transfer' && !fileInput.files[0]) {
+      alert('Bukti transfer wajib diupload untuk metode Transfer.');
+      return;
+    }
+
+    btnSimpan.disabled = true;
+    const origHtml = btnSimpan.innerHTML;
+    btnSimpan.innerHTML = '<span class="spinner"></span>Menyimpan…';
+
+    try {
+      let bukti = null;
+      if (metode === 'transfer') {
+        bukti = await compressImage(fileInput.files[0]);
+      }
+
+      const newPayment = { ke, tanggal, metode, bukti, jumlah: c.cicilan };
+      const newPayments = [...(l.payments || []), newPayment];
+
+      await DB.update(id, { payments: newPayments });
+      l.payments = newPayments;
+      persist();
+      closeModal();
+      renderDashboard();
+      toast(`✅ Pembayaran cicilan ke-${ke} berhasil disimpan`);
+    } catch (err) {
+      alert('Gagal menyimpan pembayaran: ' + (err.message || err));
+      btnSimpan.disabled = false;
+      btnSimpan.innerHTML = origHtml;
+    }
+  });
+}
+
+/* =========================================================
+   MODAL LIHAT DETAIL (LUNAS)
+   ========================================================= */
+function openDetailModal(id) {
+  const l = state.loans.find(x => x.id === id);
+  if (!l) return;
+
+  const c = hitung(l.nominal, l.tenor);
+  const totalDibayar = (l.payments || []).reduce((s, p) => s + p.jumlah, 0);
+
+  openModal(`
+    <div class="modal-head">
+      <h3>Detail Pinjaman & Pembayaran</h3>
+      <button type="button" class="close" data-act="close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="pay-info">
+        <div><span>Customer</span><b>${esc(l.nama)}</b></div>
+        <div><span>Alasan Pinjaman</span><b>${esc(l.alasan)}</b></div>
+        <div><span>Tanggal Pinjaman</span><b>${fmtTanggal(l.tanggal)}</b></div>
+        <div><span>Nominal Pinjaman</span><b>${rupiah(l.nominal)}</b></div>
+        <div><span>Jumlah Tenor</span><b>${l.tenor} bulan</b></div>
+        <div><span>Cicilan per Bulan</span><b>${rupiah(c.cicilan)}</b></div>
+        <div><span>Total Bunga</span><b>${rupiah(c.bunga)}</b></div>
+        <div><span>Total Bayar</span><b>${rupiah(c.total)}</b></div>
+        <div><span>Total Dibayar</span><b>${rupiah(totalDibayar)}</b></div>
+        <div><span>Status</span><b class="txt-green">LUNAS ✅</b></div>
+      </div>
+
+      ${l.notes ? `<div class="notes-box"><b>Catatan:</b> ${esc(l.notes)}</div>` : ''}
+
+      ${l.bukti ? `<div style="margin-bottom:16px">
+        <p style="font-size:12px;font-weight:700;color:#334155;margin-bottom:8px">Bukti Pencairan (${l.metode === 'transfer' ? 'Transfer' : 'Cash'})</p>
+        <img class="thumb" style="width:80px;height:80px" src="${l.bukti}" data-act="zoom" alt="Bukti Pencairan">
+      </div>` : ''}
+
+      <div class="riwayat">
+        <h4>📋 Riwayat Pembayaran Lengkap</h4>
+        ${renderRiwayat(l)}
+      </div>
+    </div>
+  `);
+}
+
+/* =========================================================
+   FORM INPUT PINJAMAN
+   ========================================================= */
+const inNominal = document.getElementById('inNominal');
+const inTenor = document.getElementById('inTenor');
+const inCicilan = document.getElementById('inCicilan');
+const inMetode = document.getElementById('inMetode');
+const wrapBukti = document.getElementById('wrapBukti');
+const inBukti = document.getElementById('inBukti');
+const previewBukti = document.getElementById('previewBukti');
+
+inNominal.addEventListener('input', debounce(() => {
+  const v = parseNum(inNominal.value);
+  inNominal.value = v ? v.toLocaleString('id-ID') : '';
+  updateCicilanPreview();
+}));
+
+inTenor.addEventListener('change', updateCicilanPreview);
+
+function updateCicilanPreview() {
+  const nominal = parseNum(inNominal.value);
+  const tenor = Number(inTenor.value);
+  if (nominal <= 0) { inCicilan.value = 'Rp 0'; return; }
+  inCicilan.value = rupiah(hitung(nominal, tenor).cicilan);
+}
+
+inMetode.addEventListener('change', () => {
+  const isTransfer = inMetode.value === 'transfer';
+  wrapBukti.classList.toggle('hidden', !isTransfer);
+  if (!isTransfer) { inBukti.value = ''; previewBukti.innerHTML = ''; }
+});
+
+inBukti.addEventListener('change', () => {
+  previewBukti.innerHTML = '';
+  const f = inBukti.files[0];
+  if (f) previewBukti.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="Preview">`;
+});
+
+const btnSimpanPinjam = document.getElementById('btnSimpanPinjam');
+btnSimpanPinjam.addEventListener('click', async () => {
+  if (btnSimpanPinjam.disabled) return;
+
+  const tanggal = document.getElementById('inTanggal').value || todayISO();
+  const nama = document.getElementById('inNama').value.trim();
+  const alasan = document.getElementById('inAlasan').value.trim();
+  const nominal = parseNum(inNominal.value);
+  const tenor = Number(inTenor.value);
+  const metode = inMetode.value;
+  const notes = document.getElementById('inNotes').value.trim();
+
+  if (!nama) { alert('Nama customer wajib diisi.'); return; }
+  if (!alasan) { alert('Alasan pinjaman wajib diisi.'); return; }
+  if (nominal <= 0) { alert('Nominal pinjaman harus lebih dari 0.'); return; }
+  if (metode === 'transfer' && !inBukti.files[0]) {
+    alert('Bukti transfer wajib diupload untuk metode Transfer.');
+    return;
+  }
+
+  btnSimpanPinjam.disabled = true;
+  const origHtml = btnSimpanPinjam.innerHTML;
+  btnSimpanPinjam.innerHTML = '<span class="spinner"></span>Menyimpan…';
+
+  try {
+    let bukti = null;
+    if (metode === 'transfer') {
+      bukti = await compressImage(inBukti.files[0]);
+    }
+
+    const c = hitung(nominal, tenor);
+    const loan = {
+      id: genId(),
+      tanggal, nama, alasan, nominal, tenor,
+      cicilan: c.cicilan,
+      metode, bukti, notes,
+      payments: [],
+      created_at: Date.now()
+    };
+
+    const saved = await DB.insert(loan);
+    state.loans.unshift(saved);
+    persist();
+    renderDashboard();
+
+    // Reset
+    document.getElementById('inNama').value = '';
+    document.getElementById('inAlasan').value = '';
+    inNominal.value = '';
+    inTenor.value = '1';
+    inCicilan.value = 'Rp 0';
+    inMetode.value = 'transfer';
+    document.getElementById('inNotes').value = '';
+    document.getElementById('inTanggal').value = todayISO();
+    inBukti.value = '';
+    previewBukti.innerHTML = '';
+    wrapBukti.classList.remove('hidden');
+
+    toast('✅ Pinjaman berhasil disimpan');
+    switchPage('dashboard');
+  } catch (err) {
+    alert('Gagal menyimpan pinjaman: ' + (err.message || err));
+  } finally {
+    btnSimpanPinjam.disabled = false;
+    btnSimpanPinjam.innerHTML = origHtml;
+  }
+});
+
+/* =========================================================
+   SIMULASI CICILAN
+   ========================================================= */
+const simNominal = document.getElementById('simNominal');
+const simTenor = document.getElementById('simTenor');
+
+simNominal.addEventListener('input', debounce(() => {
+  const v = parseNum(simNominal.value);
+  simNominal.value = v ? v.toLocaleString('id-ID') : '';
+  updateSim();
+}, 100));
+
+simTenor.addEventListener('change', updateSim);
+
+function updateSim() {
+  const nominal = parseNum(simNominal.value);
+  const tenor = Number(simTenor.value);
+  const c = hitung(nominal, tenor);
+
+  document.getElementById('simResult').innerHTML = `
+    <div class="sim-row"><span>Nominal Pinjaman</span><b>${rupiah(nominal)}</b></div>
+    <div class="sim-row"><span>Bunga (3% × ${tenor} bulan)</span><b>${rupiah(c.bunga)}</b></div>
+    <div class="sim-row"><span>Total Bayar</span><b>${rupiah(c.total)}</b></div>
+    <div class="sim-row highlight"><span>Cicilan per Bulan</span><b>${rupiah(c.cicilan)}</b></div>
+    <p class="hint" style="margin-top:12px">Rumus: (nominal + (nominal × 3% × tenor)) / tenor</p>
+  `;
+
+  const rows = [];
+  for (let t = 1; t <= 5; t++) {
+    const h = hitung(nominal, t);
+    const active = t === tenor;
+    rows.push(`<tr style="${active ? 'background:#eef2ff' : ''}">
+      <td><b>${t} Bulan</b>${active ? ' <span style="color:#4f46e5;font-size:11px">◀ dipilih</span>' : ''}</td>
+      <td>${rupiah(h.bunga)}</td>
+      <td>${rupiah(h.total)}</td>
+      <td><b style="color:${active ? '#4f46e5' : '#0f172a'}">${rupiah(h.cicilan)}</b></td>
+    </tr>`);
+  }
+  document.getElementById('simTableBody').innerHTML = rows.join('');
+}
+
+/* =========================================================
+   FILTER CUSTOMER
+   ========================================================= */
+document.getElementById('filterCustomer').addEventListener('input', debounce(e => {
+  filterCustomer = e.target.value;
+  renderTable();
+}, 150));
+
+/* =========================================================
+   REFRESH DARI DATABASE
+   ========================================================= */
+document.getElementById('btnRefresh').addEventListener('click', async () => {
+  const btn = document.getElementById('btnRefresh');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const orig = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner" style="border-color:#c7d2fe;border-top-color:#4f46e5"></span>Memuat…';
+  try {
+    state.loans = await DB.fetchAll();
+    persist();
+    renderDashboard();
+    toast('🔄 Data berhasil dimuat ulang');
+  } catch (err) {
+    alert('Gagal refresh: ' + (err.message || err));
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+});
+
+/* Sync saat window kembali fokus (multi-device) */
+window.addEventListener('focus', async () => {
+  if (!supaReady) return;
+  try {
+    state.loans = await DB.fetchAll();
+    persist();
+    renderDashboard();
+  } catch (e) { /* silent */ }
+});
+
+/* =========================================================
+   INIT
+   ========================================================= */
+async function init() {
+  const loadingEl = document.getElementById('loadingInit');
+  const loadingText = document.getElementById('loadingText');
+
+  try {
+    loadingText.textContent = 'Menghubungkan ke database…';
+    const connected = await DB.init();
+    updateConnStatus();
+
+    loadingText.textContent = connected ? 'Memuat data dari Supabase…' : 'Memuat data lokal…';
+    state.loans = await DB.fetchAll();
+    persist();
+  } catch (e) {
+    console.warn('Init fetch failed, using local:', e);
+    state.loans = loadLocal();
+  }
+
+  document.getElementById('inTanggal').value = todayISO();
+  simNominal.value = '1.000.000';
+  simTenor.value = '3';
+
+  renderDashboard();
+  updateSim();
+  updateCicilanPreview();
+
+  loadingEl.classList.add('hidden');
+}
+
+init();
+</script>
+</body>
+</html>
