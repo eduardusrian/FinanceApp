@@ -67,6 +67,13 @@
   .small{font-size:11.5px}
   .notes-cell{max-width:180px;font-size:12.5px;color:#64748b;word-break:break-word}
 
+  .sumber-tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700}
+  .sumber-papi{background:#fef3c7;color:#92400e}
+  .sumber-mami{background:#fce7f3;color:#9f1239}
+  .sumber-kaka{background:#dbeafe;color:#1e40af}
+  .sumber-ade{background:#dcfce7;color:#166534}
+  .sumber-cash{background:#f1f5f9;color:#475569}
+
   /* ===== BUTTONS ===== */
   .btn-primary{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;transition:.2s;box-shadow:0 4px 14px rgba(79,70,229,.32);font-family:inherit;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
   .btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 7px 20px rgba(79,70,229,.42)}
@@ -254,7 +261,7 @@
       <div class="stat blue">
         <div class="label">Jumlah Keuntungan</div>
         <div class="value" id="statUntung">Rp 0</div>
-        <div class="sub" id="statUntungSub">bunga terealisasi (3%/bulan)</div>
+        <div class="sub" id="statUntungSub">bunga terealisasi</div>
       </div>
     </div>
 
@@ -277,6 +284,7 @@
               <th>Nominal Pinjaman</th>
               <th>Jumlah Tenor</th>
               <th>Nominal Cicilan</th>
+              <th>Sumber Rekening</th>
               <th>Notes</th>
               <th>Aksi</th>
             </tr>
@@ -325,8 +333,8 @@
           </div>
           <div class="field">
             <label>Cicilan per Bulan</label>
-            <input type="text" id="inCicilan" readonly placeholder="Rp 0">
-            <small class="hint">Otomatis: (nominal + (nominal × 3% × tenor)) / tenor</small>
+            <input type="text" id="inCicilan" inputmode="numeric" placeholder="Rp 0" autocomplete="off">
+            <small class="hint">Auto-fill dari rumus, bisa diedit manual sesuai kesepakatan</small>
           </div>
           <div class="field">
             <label>Metode Pembayaran</label>
@@ -339,6 +347,16 @@
             <label>Upload Bukti Transfer</label>
             <input type="file" id="inBukti" accept="image/*">
             <div class="preview" id="previewBukti"></div>
+          </div>
+          <div class="field" id="wrapSumber">
+            <label>Sumber Rekening</label>
+            <select id="inSumber">
+              <option value="">— Pilih —</option>
+              <option value="Papi">Papi</option>
+              <option value="Mami">Mami</option>
+              <option value="Kaka">Kaka</option>
+              <option value="Ade">Ade</option>
+            </select>
           </div>
           <div class="field full">
             <label>Notes / Catatan</label>
@@ -412,8 +430,8 @@
 /* =========================================================
    ⚙️ KONFIGURASI SUPABASE — ISI DI SINI
    ========================================================= */
-const SUPABASE_URL = 'https://xupblbzjsxukwbwgspvn.supabase.co';       // contoh: https://xxxxx.supabase.co
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh1cGJsYnpqc3h1a3did2dzcHZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4OTI5NzksImV4cCI6MjExMzQ2ODk3OX0.Vsk6F-9C6BO9ebb_M-hRERMEl5SdqQI4u8O7Imwlc8E'; // contoh: eyJhbGciOi...
+const SUPABASE_URL = 'https://xupblbzjsxukwbwgspvn.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh1cGJsYnpqc3h1a3did2dzcHZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4OTI5NzksImV4cCI6MjExMzQ2ODk3OX0.Vsk6F-9C6BO9ebb_M-hRERMEl5SdqQI4u8O7Imwlc8E';
 
 /* =========================================================
    KONSTANTA
@@ -428,6 +446,7 @@ let state = { loans: [] };
 let supa = null;
 let supaReady = false;
 let filterCustomer = '';
+let cicilanEdited = false;
 
 /* =========================================================
    UTILITIES
@@ -467,7 +486,7 @@ function debounce(fn, ms = 180) {
 }
 
 /* =========================================================
-   RUMUS CICILAN
+   RUMUS CICILAN (untuk auto-fill & simulasi)
    ========================================================= */
 function hitung(nominal, tenor) {
   const bunga = nominal * BUNGA * tenor;
@@ -480,15 +499,19 @@ function hitung(nominal, tenor) {
    NORMALISASI DATA
    ========================================================= */
 function normalizeLoan(row) {
+  const nominal = Number(row.nominal) || 0;
+  const tenor = Number(row.tenor) || 1;
+  const cicilanStored = Number(row.cicilan);
   return {
     id: String(row.id),
     tanggal: row.tanggal || todayISO(),
     nama: row.nama || '',
     alasan: row.alasan || '',
-    nominal: Number(row.nominal) || 0,
-    tenor: Number(row.tenor) || 1,
-    cicilan: Number(row.cicilan) || 0,
+    nominal,
+    tenor,
+    cicilan: cicilanStored > 0 ? cicilanStored : hitung(nominal, tenor).cicilan,
     metode: row.metode || 'cash',
+    sumber_rekening: row.sumber_rekening ?? row.sumberRekening ?? null,
     bukti: row.bukti || null,
     notes: row.notes || '',
     payments: Array.isArray(row.payments) ? row.payments : [],
@@ -697,6 +720,24 @@ function updateConnStatus() {
 }
 
 /* =========================================================
+   HELPER: RENDER SUMBER REKENING TAG
+   ========================================================= */
+function renderSumberTag(l) {
+  if (l.metode !== 'transfer') {
+    return '<span class="sumber-tag sumber-cash">Cash</span>';
+  }
+  const s = l.sumber_rekening;
+  if (!s) return '<span class="muted">—</span>';
+  const cls = {
+    'Papi': 'sumber-papi',
+    'Mami': 'sumber-mami',
+    'Kaka': 'sumber-kaka',
+    'Ade': 'sumber-ade'
+  }[s] || 'sumber-cash';
+  return `<span class="sumber-tag ${cls}">${esc(s)}</span>`;
+}
+
+/* =========================================================
    RENDER DASHBOARD
    ========================================================= */
 function renderDashboard() {
@@ -719,7 +760,7 @@ function renderDashboard() {
   document.getElementById('statKeluar').textContent = rupiah(keluar);
   document.getElementById('statKeluarSub').textContent = `dari ${loans.length} pinjaman dicairkan`;
   document.getElementById('statUntung').textContent = rupiah(untung);
-  document.getElementById('statUntungSub').textContent = 'bunga terealisasi (3%/bulan)';
+  document.getElementById('statUntungSub').textContent = 'bunga terealisasi';
 
   renderTable();
 }
@@ -729,14 +770,13 @@ function renderTable() {
   const q = filterCustomer.trim().toLowerCase();
   const filtered = q ? state.loans.filter(l => l.nama.toLowerCase().includes(q)) : state.loans;
 
-  // Update badge
   const badge = document.getElementById('badgeDebitur');
   badge.textContent = q
     ? `${filtered.length} dari ${state.loans.length} Debitur`
     : `${state.loans.length} Debitur`;
 
   if (!state.loans.length) {
-    tbody.innerHTML = `<tr><td colspan="8">
+    tbody.innerHTML = `<tr><td colspan="9">
       <div class="empty">
         <div class="ico">📭</div>
         <p>Belum ada data debitur.<br>Tambahkan pinjaman lewat menu <b>Input Pinjaman</b>.</p>
@@ -746,7 +786,7 @@ function renderTable() {
   }
 
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="8">
+    tbody.innerHTML = `<tr><td colspan="9">
       <div class="empty">
         <div class="ico">🔍</div>
         <p>Tidak ada customer dengan nama "<b>${esc(filterCustomer)}</b>".<br>Coba kata kunci lain.</p>
@@ -757,7 +797,6 @@ function renderTable() {
 
   const rows = [];
   for (const l of filtered) {
-    const c = hitung(l.nominal, l.tenor);
     const payments = l.payments || [];
     const paid = payments.length;
     const lunas = paid >= l.tenor;
@@ -772,6 +811,7 @@ function renderTable() {
     }
 
     const notesHtml = l.notes ? esc(l.notes) : '<span class="muted">—</span>';
+    const sumberHtml = renderSumberTag(l);
 
     rows.push(`<tr>
       <td data-label="Tanggal" class="nowrap">${fmtTanggal(l.tanggal)}</td>
@@ -779,7 +819,8 @@ function renderTable() {
       <td data-label="Alasan">${esc(l.alasan)}</td>
       <td data-label="Nominal" class="nowrap"><b>${rupiah(l.nominal)}</b></td>
       <td data-label="Tenor" class="nowrap">${l.tenor} bln</td>
-      <td data-label="Cicilan" class="nowrap">${rupiah(c.cicilan)}</td>
+      <td data-label="Cicilan" class="nowrap">${rupiah(l.cicilan)}</td>
+      <td data-label="Sumber" class="nowrap">${sumberHtml}</td>
       <td data-label="Notes" class="notes-cell">${notesHtml}</td>
       <td data-label="Aksi">
         <div class="act">
@@ -856,7 +897,7 @@ function openBayarModal(id, ke) {
   if (!l) return;
   if ((l.payments || []).some(p => p.ke === ke)) return;
 
-  const c = hitung(l.nominal, l.tenor);
+  const jumlahCicilan = l.cicilan;
 
   openModal(`
     <div class="modal-head">
@@ -866,7 +907,7 @@ function openBayarModal(id, ke) {
     <div class="modal-body">
       <div class="pay-info">
         <div><span>Customer</span><b>${esc(l.nama)}</b></div>
-        <div><span>Nominal Cicilan</span><b>${rupiah(c.cicilan)}</b></div>
+        <div><span>Nominal Cicilan</span><b>${rupiah(jumlahCicilan)}</b></div>
         <div><span>Tenor</span><b>${ke} dari ${l.tenor}</b></div>
         <div><span>Tanggal Pinjaman</span><b>${fmtTanggal(l.tanggal)}</b></div>
       </div>
@@ -936,7 +977,7 @@ function openBayarModal(id, ke) {
         bukti = await compressImage(fileInput.files[0]);
       }
 
-      const newPayment = { ke, tanggal, metode, bukti, jumlah: c.cicilan };
+      const newPayment = { ke, tanggal, metode, bukti, jumlah: jumlahCicilan };
       const newPayments = [...(l.payments || []), newPayment];
 
       await DB.update(id, { payments: newPayments });
@@ -960,7 +1001,8 @@ function openDetailModal(id) {
   const l = state.loans.find(x => x.id === id);
   if (!l) return;
 
-  const c = hitung(l.nominal, l.tenor);
+  const totalBayar = l.cicilan * l.tenor;
+  const totalBunga = totalBayar - l.nominal;
   const totalDibayar = (l.payments || []).reduce((s, p) => s + p.jumlah, 0);
 
   openModal(`
@@ -975,11 +1017,13 @@ function openDetailModal(id) {
         <div><span>Tanggal Pinjaman</span><b>${fmtTanggal(l.tanggal)}</b></div>
         <div><span>Nominal Pinjaman</span><b>${rupiah(l.nominal)}</b></div>
         <div><span>Jumlah Tenor</span><b>${l.tenor} bulan</b></div>
-        <div><span>Cicilan per Bulan</span><b>${rupiah(c.cicilan)}</b></div>
-        <div><span>Total Bunga</span><b>${rupiah(c.bunga)}</b></div>
-        <div><span>Total Bayar</span><b>${rupiah(c.total)}</b></div>
+        <div><span>Cicilan per Bulan</span><b>${rupiah(l.cicilan)}</b></div>
+        <div><span>Total Bunga</span><b>${rupiah(totalBunga)}</b></div>
+        <div><span>Total Bayar</span><b>${rupiah(totalBayar)}</b></div>
         <div><span>Total Dibayar</span><b>${rupiah(totalDibayar)}</b></div>
         <div><span>Status</span><b class="txt-green">LUNAS ✅</b></div>
+        <div><span>Metode Pencairan</span><b>${l.metode === 'transfer' ? 'Transfer' : 'Cash'}</b></div>
+        ${l.sumber_rekening ? `<div><span>Sumber Rekening</span><b>${esc(l.sumber_rekening)}</b></div>` : ''}
       </div>
 
       ${l.notes ? `<div class="notes-box"><b>Catatan:</b> ${esc(l.notes)}</div>` : ''}
@@ -1007,6 +1051,8 @@ const inMetode = document.getElementById('inMetode');
 const wrapBukti = document.getElementById('wrapBukti');
 const inBukti = document.getElementById('inBukti');
 const previewBukti = document.getElementById('previewBukti');
+const inSumber = document.getElementById('inSumber');
+const wrapSumber = document.getElementById('wrapSumber');
 
 inNominal.addEventListener('input', debounce(() => {
   const v = parseNum(inNominal.value);
@@ -1016,17 +1062,30 @@ inNominal.addEventListener('input', debounce(() => {
 
 inTenor.addEventListener('change', updateCicilanPreview);
 
+/* Cicilan: free text, admin bisa edit manual */
+inCicilan.addEventListener('input', debounce(() => {
+  cicilanEdited = true;
+  const v = parseNum(inCicilan.value);
+  inCicilan.value = v ? v.toLocaleString('id-ID') : '';
+}));
+
 function updateCicilanPreview() {
+  if (cicilanEdited) return; // kalau admin sudah edit manual, jangan overwrite
   const nominal = parseNum(inNominal.value);
   const tenor = Number(inTenor.value);
-  if (nominal <= 0) { inCicilan.value = 'Rp 0'; return; }
+  if (nominal <= 0) { inCicilan.value = ''; return; }
   inCicilan.value = rupiah(hitung(nominal, tenor).cicilan);
 }
 
 inMetode.addEventListener('change', () => {
   const isTransfer = inMetode.value === 'transfer';
   wrapBukti.classList.toggle('hidden', !isTransfer);
-  if (!isTransfer) { inBukti.value = ''; previewBukti.innerHTML = ''; }
+  wrapSumber.classList.toggle('hidden', !isTransfer);
+  if (!isTransfer) {
+    inBukti.value = '';
+    previewBukti.innerHTML = '';
+    inSumber.value = '';
+  }
 });
 
 inBukti.addEventListener('change', () => {
@@ -1044,14 +1103,21 @@ btnSimpanPinjam.addEventListener('click', async () => {
   const alasan = document.getElementById('inAlasan').value.trim();
   const nominal = parseNum(inNominal.value);
   const tenor = Number(inTenor.value);
+  const cicilan = parseNum(inCicilan.value);
   const metode = inMetode.value;
   const notes = document.getElementById('inNotes').value.trim();
+  const sumber = inSumber.value;
 
   if (!nama) { alert('Nama customer wajib diisi.'); return; }
   if (!alasan) { alert('Alasan pinjaman wajib diisi.'); return; }
   if (nominal <= 0) { alert('Nominal pinjaman harus lebih dari 0.'); return; }
+  if (cicilan <= 0) { alert('Cicilan per bulan harus lebih dari 0.'); return; }
   if (metode === 'transfer' && !inBukti.files[0]) {
     alert('Bukti transfer wajib diupload untuk metode Transfer.');
+    return;
+  }
+  if (metode === 'transfer' && !sumber) {
+    alert('Sumber rekening wajib dipilih untuk metode Transfer.');
     return;
   }
 
@@ -1065,12 +1131,12 @@ btnSimpanPinjam.addEventListener('click', async () => {
       bukti = await compressImage(inBukti.files[0]);
     }
 
-    const c = hitung(nominal, tenor);
     const loan = {
       id: genId(),
       tanggal, nama, alasan, nominal, tenor,
-      cicilan: c.cicilan,
+      cicilan,
       metode, bukti, notes,
+      sumber_rekening: metode === 'transfer' ? sumber : null,
       payments: [],
       created_at: Date.now()
     };
@@ -1085,13 +1151,16 @@ btnSimpanPinjam.addEventListener('click', async () => {
     document.getElementById('inAlasan').value = '';
     inNominal.value = '';
     inTenor.value = '1';
-    inCicilan.value = 'Rp 0';
+    inCicilan.value = '';
+    cicilanEdited = false;
     inMetode.value = 'transfer';
     document.getElementById('inNotes').value = '';
     document.getElementById('inTanggal').value = todayISO();
     inBukti.value = '';
     previewBukti.innerHTML = '';
+    inSumber.value = '';
     wrapBukti.classList.remove('hidden');
+    wrapSumber.classList.remove('hidden');
 
     toast('✅ Pinjaman berhasil disimpan');
     switchPage('dashboard');
@@ -1104,7 +1173,7 @@ btnSimpanPinjam.addEventListener('click', async () => {
 });
 
 /* =========================================================
-   SIMULASI CICILAN
+   SIMULASI CICILAN (tetap pakai rumus)
    ========================================================= */
 const simNominal = document.getElementById('simNominal');
 const simTenor = document.getElementById('simTenor');
@@ -1210,7 +1279,6 @@ async function init() {
 
   renderDashboard();
   updateSim();
-  updateCicilanPreview();
 
   loadingEl.classList.add('hidden');
 }
