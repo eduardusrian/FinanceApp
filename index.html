@@ -73,12 +73,13 @@
   .sumber-kaka{background:#dbeafe;color:#1e40af}
   .sumber-ade{background:#dcfce7;color:#166534}
   .sumber-cash{background:#f1f5f9;color:#475569}
+  .sumber-refund{background:#fee2e2;color:#991b1b}
 
   /* ===== BUTTONS ===== */
   .btn-primary{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;transition:.2s;box-shadow:0 4px 14px rgba(79,70,229,.32);font-family:inherit;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
   .btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 7px 20px rgba(79,70,229,.42)}
   .btn-primary:active:not(:disabled){transform:translateY(0)}
-  .btn-primary:disabled{opacity:.65;cursor:not-allowed;transform:none;box-shadow:0 2px 8px rgba(79,70,229,.2)}
+  .btn-primary:disabled{opacity:.65;cursor:not-allowed;transform:none;box-shadow:0 2px 8px rgba(79,70,229,.2);background:#94a3b8}
   .btn-detail{background:#eef2ff;color:#4f46e5;border:1.5px solid #c7d2fe;padding:7px 12px;border-radius:9px;font-size:11.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:.15s;min-height:36px}
   .btn-detail:hover{background:#4f46e5;color:#fff;border-color:#4f46e5}
   .btn-ghost{background:transparent;border:none;color:#cbd5e1;cursor:pointer;font-size:14px;padding:6px 8px;border-radius:6px;font-family:inherit;min-width:30px;min-height:30px}
@@ -86,8 +87,11 @@
 
   .tbtn{width:36px;height:36px;border-radius:10px;border:1.5px solid #cbd5e1;background:#fff;color:#475569;font-weight:800;cursor:pointer;transition:.15s;font-size:13px;font-family:inherit}
   .tbtn:hover:not(:disabled){border-color:#4f46e5;color:#4f46e5;background:#eef2ff;transform:translateY(-1px)}
-  .tbtn.paid{background:#10b981;border-color:#10b981;color:#fff;cursor:not-allowed;box-shadow:0 2px 8px rgba(16,185,129,.35)}
+  .tbtn.paid{background:#10b981;border-color:#10b981;color:#fff;box-shadow:0 2px 8px rgba(16,185,129,.35)}
+  .tbtn.paid:hover{border-color:#059669;background:#059669;color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(16,185,129,.45)}
   .tbtn.paid::after{content:' ✓';font-size:10px}
+  .tbtn.paid.refunded{background:#f59e0b;border-color:#f59e0b;box-shadow:0 2px 8px rgba(245,158,11,.35)}
+  .tbtn.paid.refunded:hover{background:#d97706;border-color:#d97706;box-shadow:0 4px 12px rgba(245,158,11,.45)}
 
   .act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .progress{height:5px;background:#e2e8f0;border-radius:99px;margin-top:9px;overflow:hidden;min-width:130px}
@@ -101,10 +105,19 @@
   .field input,.field select,.field textarea{padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:15px;font-family:inherit;background:#fff;transition:.15s;color:#0f172a;min-height:46px;width:100%}
   .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.13)}
   .field input[readonly]{background:#f8fafc;color:#4f46e5;font-weight:800}
+  .field input:disabled,.field select:disabled,.field textarea:disabled{background:#f1f5f9;color:#64748b;cursor:not-allowed;opacity:.8}
   .field textarea{resize:vertical;min-height:64px}
   .hint{font-size:11.5px;color:#94a3b8;line-height:1.4}
   .hidden{display:none!important}
   .preview img{max-width:170px;border-radius:10px;border:1px solid #e2e8f0;margin-top:8px;display:block}
+
+  .field .refund-check{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;background:#fff;transition:.15s;cursor:pointer;font-size:14px;font-weight:700;color:#334155}
+  .field .refund-check:hover{border-color:#fca5a5;background:#fef2f2}
+  .field .refund-check input[type="checkbox"]{width:20px;height:20px;min-height:auto;padding:0;margin:0;cursor:pointer;accent-color:#ef4444;flex-shrink:0}
+  .field .refund-check span{font-size:14px;font-weight:700;color:#334155;user-select:none}
+  .field .refund-check.checked{background:#fef2f2;border-color:#fca5a5}
+  .field .refund-check.checked span{color:#991b1b}
+  .field .refund-check.disabled{cursor:not-allowed;opacity:.8}
 
   /* ===== SIMULASI ===== */
   .sim-result{background:linear-gradient(135deg,#eef2ff,#f5f3ff);border:1.5px solid #e0e7ff;border-radius:14px;padding:18px;margin-top:4px}
@@ -137,6 +150,7 @@
   .thumb{width:42px;height:42px;object-fit:cover;border-radius:8px;cursor:zoom-in;border:1.5px solid #e2e8f0;transition:.15s}
   .thumb:hover{transform:scale(1.08);border-color:#4f46e5}
   .notes-box{background:#fffbeb;border-left:4px solid #f59e0b;padding:11px 14px;border-radius:8px;font-size:13px;color:#78350f;margin-bottom:16px;word-break:break-word}
+  .notes-box.paid-box{background:#dcfce7;border-color:#10b981;color:#166534}
   .txt-green{color:#059669}
 
   #lightbox{background:rgba(0,0,0,.92);cursor:zoom-out}
@@ -251,7 +265,7 @@
       <div class="stat green">
         <div class="label">Saldo Masuk</div>
         <div class="value" id="statMasuk">Rp 0</div>
-        <div class="sub" id="statMasukSub">dari 0 pembayaran</div>
+        <div class="sub" id="statMasukSub">dari 0 pembayaran diterima</div>
       </div>
       <div class="stat red">
         <div class="label">Saldo Keluar</div>
@@ -502,6 +516,15 @@ function normalizeLoan(row) {
   const nominal = Number(row.nominal) || 0;
   const tenor = Number(row.tenor) || 1;
   const cicilanStored = Number(row.cicilan);
+  const payments = Array.isArray(row.payments) ? row.payments.map(p => ({
+    ke: p.ke,
+    tanggal: p.tanggal,
+    metode: p.metode,
+    bukti: p.bukti || null,
+    jumlah: Number(p.jumlah) || 0,
+    refund: !!p.refund,
+    bukti_refund: p.bukti_refund || null
+  })) : [];
   return {
     id: String(row.id),
     tanggal: row.tanggal || todayISO(),
@@ -514,7 +537,7 @@ function normalizeLoan(row) {
     sumber_rekening: row.sumber_rekening ?? row.sumberRekening ?? null,
     bukti: row.bukti || null,
     notes: row.notes || '',
-    payments: Array.isArray(row.payments) ? row.payments : [],
+    payments,
     created_at: Number(row.created_at ?? row.createdAt) || Date.now()
   };
 }
@@ -742,21 +765,27 @@ function renderSumberTag(l) {
    ========================================================= */
 function renderDashboard() {
   const loans = state.loans;
-  let masuk = 0, keluar = 0, untung = 0, jmlBayar = 0;
+  let masuk = 0, keluar = 0, untung = 0, jmlBayar = 0, jmlRefund = 0;
 
   for (const l of loans) {
     keluar += l.nominal;
     const pokokPerBulan = l.nominal / l.tenor;
     const ps = l.payments || [];
     for (const p of ps) {
+      if (p.refund) {
+        jmlRefund++;
+        continue; // refund tidak dihitung sebagai saldo masuk
+      }
       masuk += p.jumlah;
       untung += (p.jumlah - pokokPerBulan);
+      jmlBayar++;
     }
-    jmlBayar += ps.length;
   }
 
   document.getElementById('statMasuk').textContent = rupiah(masuk);
-  document.getElementById('statMasukSub').textContent = `dari ${jmlBayar} pembayaran diterima`;
+  document.getElementById('statMasukSub').textContent = jmlRefund > 0
+    ? `dari ${jmlBayar} pembayaran diterima · ${jmlRefund} refund`
+    : `dari ${jmlBayar} pembayaran diterima`;
   document.getElementById('statKeluar').textContent = rupiah(keluar);
   document.getElementById('statKeluarSub').textContent = `dari ${loans.length} pinjaman dicairkan`;
   document.getElementById('statUntung').textContent = rupiah(untung);
@@ -802,11 +831,14 @@ function renderTable() {
     const lunas = paid >= l.tenor;
 
     const paidSet = new Set(payments.map(p => p.ke));
+    const refundSet = new Set(payments.filter(p => p.refund).map(p => p.ke));
     const tombolTenor = [];
     for (let i = 1; i <= l.tenor; i++) {
       const sudah = paidSet.has(i);
+      const isRefund = refundSet.has(i);
+      const cls = sudah ? (isRefund ? 'paid refunded' : 'paid') : '';
       tombolTenor.push(
-        `<button type="button" class="tbtn ${sudah ? 'paid' : ''}" ${sudah ? 'disabled' : ''} data-act="bayar" data-id="${l.id}" data-ke="${i}" title="${sudah ? 'Sudah dibayar' : 'Bayar cicilan ke-' + i}">${i}</button>`
+        `<button type="button" class="tbtn ${cls}" data-act="bayar" data-id="${l.id}" data-ke="${i}" title="${sudah ? (isRefund ? 'Lihat pembayaran (REFUND)' : 'Lihat pembayaran') : 'Bayar cicilan ke-' + i}">${i}</button>`
       );
     }
 
@@ -877,12 +909,17 @@ function renderRiwayat(l) {
     <td data-label="Bukti">${p.bukti
       ? `<img class="thumb" src="${p.bukti}" data-act="zoom" alt="Bukti">`
       : '<span class="muted">—</span>'}</td>
+    <td data-label="Refund">${p.refund
+      ? `<span class="sumber-tag sumber-refund">REFUND</span>${p.bukti_refund
+          ? `<img class="thumb" src="${p.bukti_refund}" data-act="zoom" style="margin-left:6px" alt="Bukti Refund">`
+          : ''}`
+      : '<span class="muted">—</span>'}</td>
   </tr>`).join('');
 
   return `<div class="table-wrap">
     <table class="mini">
       <thead><tr>
-        <th>Tenor</th><th>Tanggal</th><th>Metode</th><th>Jumlah</th><th>Bukti</th>
+        <th>Tenor</th><th>Tanggal</th><th>Metode</th><th>Jumlah</th><th>Bukti</th><th>Refund</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table>
@@ -895,13 +932,21 @@ function renderRiwayat(l) {
 function openBayarModal(id, ke) {
   const l = state.loans.find(x => x.id === id);
   if (!l) return;
-  if ((l.payments || []).some(p => p.ke === ke)) return;
 
+  const existingPayment = (l.payments || []).find(p => p.ke === ke);
+  const isPaid = !!existingPayment;
   const jumlahCicilan = l.cicilan;
+
+  const tanggalVal = isPaid ? existingPayment.tanggal : todayISO();
+  const metodeVal = isPaid ? existingPayment.metode : 'transfer';
+  const buktiVal = isPaid ? existingPayment.bukti : null;
+  const refundVal = isPaid ? !!existingPayment.refund : false;
+  const buktiRefundVal = isPaid ? (existingPayment.bukti_refund || null) : null;
+  const disabledAttr = isPaid ? 'disabled' : '';
 
   openModal(`
     <div class="modal-head">
-      <h3>Pembayaran Cicilan ke-${ke}</h3>
+      <h3>Pembayaran Cicilan ke-${ke}${isPaid ? ' 🔒' : ''}</h3>
       <button type="button" class="close" data-act="close">×</button>
     </div>
     <div class="modal-body">
@@ -912,26 +957,39 @@ function openBayarModal(id, ke) {
         <div><span>Tanggal Pinjaman</span><b>${fmtTanggal(l.tanggal)}</b></div>
       </div>
 
+      ${isPaid ? `<div class="notes-box paid-box"><b>✅ Sudah dibayar</b> — data terkunci, hanya bisa dilihat</div>` : ''}
+
       <div id="formBayar">
         <div class="grid-2">
           <div class="field">
             <label>Tanggal Pembayaran</label>
-            <input type="date" id="byTanggal" value="${todayISO()}">
+            <input type="date" id="byTanggal" value="${tanggalVal}" ${disabledAttr}>
           </div>
           <div class="field">
             <label>Metode Pembayaran</label>
-            <select id="byMetode">
-              <option value="transfer">Transfer</option>
-              <option value="cash">Cash</option>
+            <select id="byMetode" ${disabledAttr}>
+              <option value="transfer" ${metodeVal === 'transfer' ? 'selected' : ''}>Transfer</option>
+              <option value="cash" ${metodeVal === 'cash' ? 'selected' : ''}>Cash</option>
             </select>
           </div>
-          <div class="field full" id="byBuktiWrap">
+          <div class="field full ${metodeVal === 'transfer' ? '' : 'hidden'}" id="byBuktiWrap">
             <label>Upload Bukti Transfer</label>
-            <input type="file" id="byBukti" accept="image/*">
-            <div class="preview" id="byPreview"></div>
+            <input type="file" id="byBukti" accept="image/*" ${disabledAttr}>
+            <div class="preview" id="byPreview">${buktiVal ? `<img src="${buktiVal}" alt="Preview">` : ''}</div>
+          </div>
+          <div class="field full">
+            <label class="refund-check ${refundVal ? 'checked' : ''} ${isPaid ? 'disabled' : ''}" id="refundCheckWrap">
+              <input type="checkbox" id="byRefund" ${refundVal ? 'checked' : ''} ${disabledAttr}>
+              <span>💸 Refund</span>
+            </label>
+          </div>
+          <div class="field full ${refundVal ? '' : 'hidden'}" id="byRefundBuktiWrap">
+            <label>Upload Bukti Refund</label>
+            <input type="file" id="byRefundBukti" accept="image/*" ${disabledAttr}>
+            <div class="preview" id="byRefundPreview">${buktiRefundVal ? `<img src="${buktiRefundVal}" alt="Preview">` : ''}</div>
           </div>
         </div>
-        <button type="button" id="btnSimpanBayar" class="btn-primary" style="width:100%;padding:13px">✅ Simpan Pembayaran</button>
+        <button type="button" id="btnSimpanBayar" class="btn-primary" style="width:100%;padding:13px" ${disabledAttr}>${isPaid ? '🔒 Sudah Dibayar' : '✅ Simpan Pembayaran'}</button>
       </div>
 
       <div class="riwayat">
@@ -941,10 +999,18 @@ function openBayarModal(id, ke) {
     </div>
   `);
 
+  // Kalau sudah dibayar, tidak ada handler — semua input frozen
+  if (isPaid) return;
+
   const metodeSel = document.getElementById('byMetode');
   const buktiWrap = document.getElementById('byBuktiWrap');
   const fileInput = document.getElementById('byBukti');
   const preview = document.getElementById('byPreview');
+  const refundCheck = document.getElementById('byRefund');
+  const refundCheckWrap = document.getElementById('refundCheckWrap');
+  const refundBuktiWrap = document.getElementById('byRefundBuktiWrap');
+  const refundFileInput = document.getElementById('byRefundBukti');
+  const refundPreview = document.getElementById('byRefundPreview');
 
   metodeSel.addEventListener('change', () => {
     buktiWrap.classList.toggle('hidden', metodeSel.value !== 'transfer');
@@ -956,14 +1022,30 @@ function openBayarModal(id, ke) {
     if (f) preview.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="Preview">`;
   });
 
+  refundCheck.addEventListener('change', () => {
+    refundCheckWrap.classList.toggle('checked', refundCheck.checked);
+    refundBuktiWrap.classList.toggle('hidden', !refundCheck.checked);
+  });
+
+  refundFileInput.addEventListener('change', () => {
+    refundPreview.innerHTML = '';
+    const f = refundFileInput.files[0];
+    if (f) refundPreview.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="Preview">`;
+  });
+
   const btnSimpan = document.getElementById('btnSimpanBayar');
   btnSimpan.addEventListener('click', async () => {
     if (btnSimpan.disabled) return;
     const tanggal = document.getElementById('byTanggal').value || todayISO();
     const metode = metodeSel.value;
+    const refund = refundCheck.checked;
 
     if (metode === 'transfer' && !fileInput.files[0]) {
       alert('Bukti transfer wajib diupload untuk metode Transfer.');
+      return;
+    }
+    if (refund && !refundFileInput.files[0]) {
+      alert('Bukti refund wajib diupload.');
       return;
     }
 
@@ -976,8 +1058,16 @@ function openBayarModal(id, ke) {
       if (metode === 'transfer') {
         bukti = await compressImage(fileInput.files[0]);
       }
+      let buktiRefund = null;
+      if (refund) {
+        buktiRefund = await compressImage(refundFileInput.files[0]);
+      }
 
-      const newPayment = { ke, tanggal, metode, bukti, jumlah: jumlahCicilan };
+      const newPayment = {
+        ke, tanggal, metode, bukti, jumlah: jumlahCicilan,
+        refund,
+        bukti_refund: buktiRefund
+      };
       const newPayments = [...(l.payments || []), newPayment];
 
       await DB.update(id, { payments: newPayments });
@@ -985,7 +1075,7 @@ function openBayarModal(id, ke) {
       persist();
       closeModal();
       renderDashboard();
-      toast(`✅ Pembayaran cicilan ke-${ke} berhasil disimpan`);
+      toast(`✅ Pembayaran cicilan ke-${ke} berhasil disimpan${refund ? ' (Refund)' : ''}`);
     } catch (err) {
       alert('Gagal menyimpan pembayaran: ' + (err.message || err));
       btnSimpan.disabled = false;
@@ -1003,7 +1093,8 @@ function openDetailModal(id) {
 
   const totalBayar = l.cicilan * l.tenor;
   const totalBunga = totalBayar - l.nominal;
-  const totalDibayar = (l.payments || []).reduce((s, p) => s + p.jumlah, 0);
+  const totalDibayar = (l.payments || []).filter(p => !p.refund).reduce((s, p) => s + p.jumlah, 0);
+  const totalRefund = (l.payments || []).filter(p => p.refund).reduce((s, p) => s + p.jumlah, 0);
 
   openModal(`
     <div class="modal-head">
@@ -1021,6 +1112,7 @@ function openDetailModal(id) {
         <div><span>Total Bunga</span><b>${rupiah(totalBunga)}</b></div>
         <div><span>Total Bayar</span><b>${rupiah(totalBayar)}</b></div>
         <div><span>Total Dibayar</span><b>${rupiah(totalDibayar)}</b></div>
+        ${totalRefund > 0 ? `<div><span>Total Refund</span><b style="color:#dc2626">${rupiah(totalRefund)}</b></div>` : ''}
         <div><span>Status</span><b class="txt-green">LUNAS ✅</b></div>
         <div><span>Metode Pencairan</span><b>${l.metode === 'transfer' ? 'Transfer' : 'Cash'}</b></div>
         ${l.sumber_rekening ? `<div><span>Sumber Rekening</span><b>${esc(l.sumber_rekening)}</b></div>` : ''}
@@ -1062,7 +1154,6 @@ inNominal.addEventListener('input', debounce(() => {
 
 inTenor.addEventListener('change', updateCicilanPreview);
 
-/* Cicilan: free text, admin bisa edit manual */
 inCicilan.addEventListener('input', debounce(() => {
   cicilanEdited = true;
   const v = parseNum(inCicilan.value);
@@ -1070,7 +1161,7 @@ inCicilan.addEventListener('input', debounce(() => {
 }));
 
 function updateCicilanPreview() {
-  if (cicilanEdited) return; // kalau admin sudah edit manual, jangan overwrite
+  if (cicilanEdited) return;
   const nominal = parseNum(inNominal.value);
   const tenor = Number(inTenor.value);
   if (nominal <= 0) { inCicilan.value = ''; return; }
@@ -1173,7 +1264,7 @@ btnSimpanPinjam.addEventListener('click', async () => {
 });
 
 /* =========================================================
-   SIMULASI CICILAN (tetap pakai rumus)
+   SIMULASI CICILAN
    ========================================================= */
 const simNominal = document.getElementById('simNominal');
 const simTenor = document.getElementById('simTenor');
